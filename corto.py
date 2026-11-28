@@ -11,7 +11,7 @@ Keeps the command's exit code. No network, no telemetry, no dependencies (Python
     corto --full            # print the last full log (only when you really need it)
 
 Profiles are picked from the command: ffmpeg/ffprobe, HyperFrames, Remotion, yt-dlp, Python scripts, curl, pip/npm.
-Full logs: ~/.cache/corto/YYYYMMDD-HHMMSS_<name>.log (last 200 kept).
+Full logs: ~/.cache/corto/YYYYMMDD-HHMMSS_<pid>_<name>.log (last 200 kept).
 """
 from __future__ import annotations
 
@@ -132,7 +132,7 @@ def main(argv: list[str]) -> int:
     cmd = argv[0] if len(argv) == 1 else " ".join(shlex.quote(a) for a in argv)
     LOG_DIR.mkdir(parents=True, exist_ok=True)
     name = re.sub(r"[^a-z0-9]+", "_", Path(shlex.split(cmd)[0] if cmd.strip() else "cmd").name.lower())[:20]
-    log = LOG_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}_{name}.log"
+    log = LOG_DIR / f"{time.strftime('%Y%m%d-%H%M%S')}_{os.getpid()}_{name}.log"
     t0 = time.time()
     with open(log, "w", errors="replace") as fl:
         p = subprocess.run([os.environ.get("SHELL") or "/bin/sh", "-c", cmd], stdout=fl, stderr=subprocess.STDOUT)
@@ -142,7 +142,7 @@ def main(argv: list[str]) -> int:
     print("\n".join(out))
     before, after = len(text), len("\n".join(out))
     status = "ok" if p.returncode == 0 else f"EXIT {p.returncode}"
-    print(f"[corto] {status} · {time.time() - t0:.0f} s · {len(lines)}→{len(out)} lines, {before}→{after} chars (-{100 - 100 * after // max(before, 1)}%) · log: {log}")
+    print(f"[corto] {status} · {time.time() - t0:.0f} s · {len(lines)}→{len(out)} lines, {before}→{after} chars ({(after - before) * 100 // max(before, 1):+d}%) · log: {log}")
     old = sorted(LOG_DIR.glob("*.log"), key=os.path.getmtime)[:-200]
     for v in old: v.unlink(missing_ok=True)
     return p.returncode
